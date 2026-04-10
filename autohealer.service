@@ -1,0 +1,16 @@
+[Unit]
+Description=AutoHealer - Self-Healing Monitoring Service
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=hassan
+WorkingDirectory=/home/hassan/projects/autohealer
+ExecStart=/home/hassan/projects/autohealer/target/release/autohealer
+EnvironmentFile=/home/hassan/projects/autohealer/.env
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

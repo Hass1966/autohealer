@@ -1,0 +1,119 @@
+[general]
+check_interval_secs = 900
+api_port = 3010
+alerts_dir = "/home/hassan/alerts"
+
+[database]
+url_env = "DATABASE_URL"
+max_connections = 5
+
+[ollama]
+url = "http://localhost:11434"
+model = "qwen2.5:32b"
+enabled = true
+
+# ── Services ────────────────────────────────────────────
+
+[[services]]
+name = "rustinvest-serve"
+systemd_unit = "rustinvest-serve"
+health_url = "http://localhost:8081/health"
+
+[[services]]
+name = "rustinvest-agent"
+systemd_unit = "rustinvest-agent"
+
+[[services]]
+name = "agent-alpha"
+systemd_unit = "agent-alpha"
+health_url = "http://localhost:3022/health"
+
+[[services]]
+name = "alphasignal-showcase"
+systemd_unit = "alphasignal-showcase"
+health_url = "http://localhost:3080/health"
+
+[[services]]
+name = "ollama"
+systemd_unit = "ollama"
+health_url = "http://localhost:11434/api/version"
+
+[[services]]
+name = "postgresql"
+systemd_unit = "postgresql"
+
+# ── Data Quality Checks ────────────────────────────────
+
+[[data_checks]]
+name = "decisions_2h"
+kind = "sql_count"
+query = "SELECT COUNT(*) FROM decisions WHERE decided_at > NOW() - INTERVAL '2 hours'"
+min_count = 1
+
+[[data_checks]]
+name = "signals_24h"
+kind = "sql_count"
+query = "SELECT COUNT(*) FROM signals WHERE created_at > NOW() - INTERVAL '24 hours'"
+min_count = 1
+
+[[data_checks]]
+name = "portfolio_staleness"
+kind = "sql_count"
+query = "SELECT COUNT(*) FROM portfolio WHERE updated_at > NOW() - INTERVAL '4 hours'"
+min_count = 1
+
+[[data_checks]]
+name = "ollama_model_loaded"
+kind = "http_json_count"
+url = "http://localhost:11434/api/tags"
+json_path = "models"
+min_count = 1
+
+# ── Resource Thresholds ────────────────────────────────
+
+[resources]
+disk_warn_pct = 85
+ram_warn_pct = 90
+ollama_cpu_warn_pct = 300
+ollama_cpu_window_secs = 900
+
+# ── Known Fixes ────────────────────────────────────────
+
+[[known_fixes]]
+anomaly = "service_not_active"
+commands = ["sudo systemctl restart {service}"]
+cooldown_secs = 300
+
+[[known_fixes]]
+anomaly = "service_health_failed"
+commands = ["sudo systemctl restart {service}"]
+cooldown_secs = 300
+
+[[known_fixes]]
+anomaly = "high_ram"
+commands = ["sudo sync", "sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'"]
+cooldown_secs = 1800
+
+[[known_fixes]]
+anomaly = "ollama_high_cpu"
+commands = ["sudo systemctl restart ollama"]
+cooldown_secs = 900
+
+[[known_fixes]]
+anomaly = "disk_space_warning"
+commands = [
+    "sudo journalctl --vacuum-size=200M",
+    "sudo apt-get clean",
+    "find /tmp -type f -atime +7 -delete",
+]
+cooldown_secs = 3600
+
+[[known_fixes]]
+anomaly = "ollama_no_models"
+commands = ["sudo systemctl restart ollama"]
+cooldown_secs = 600
+
+[[known_fixes]]
+anomaly = "postgresql_not_active"
+commands = ["sudo systemctl restart postgresql"]
+cooldown_secs = 300
